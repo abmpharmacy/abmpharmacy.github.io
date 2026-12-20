@@ -68,22 +68,42 @@ html[data-theme="siri"] svg [fill="#0b6b57"]{fill:#1e4fbf}
 html[data-theme="siri"] svg [fill="#c3e6d9"]{fill:#bcd2f5}
 html[data-theme="siri"] svg [fill="#d4ece2"]{fill:#cfe0f8}
 
-/* --- side switch --- */
-.theme-sw{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:95;display:flex;flex-direction:column;
-  background:var(--paper);border:1px solid var(--line);border-left:0;border-radius:0 14px 14px 0;overflow:hidden;
-  box-shadow:0 8px 24px rgba(0,0,0,.4)}
-.theme-sw button{all:unset;box-sizing:border-box;cursor:pointer;writing-mode:vertical-rl;transform:rotate(180deg);
-  padding:16px 9px;font:700 .8rem var(--body,system-ui,sans-serif);letter-spacing:.04em;color:var(--ink-soft);
-  transition:background .3s,color .3s}
-.theme-sw button + button{border-top:1px solid var(--line)}
-.theme-sw button:hover{color:var(--ink)}
-.theme-sw button[aria-pressed="true"]{background:var(--green);color:#fff}
-.theme-sw button:focus-visible{outline:3px solid var(--amber,#f4b53f);outline-offset:-3px}
-@media (max-width:600px){.theme-sw button{padding:13px 7px;font-size:.72rem}}
+/* --- header toggle (ABM | Sirikatha) --- */
+.tt{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;flex:none;align-items:center;margin-left:6px;padding:3px;
+  background:var(--mint);border:1px solid var(--line);border-radius:999px}
+.tt-knob{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:var(--green);
+  box-shadow:0 0 0 1px var(--glow),0 4px 14px rgba(0,0,0,.35);
+  transition:transform .45s cubic-bezier(.3,.8,.2,1),background-color .45s}
+.tt[data-on="siri"] .tt-knob{transform:translateX(100%)}
+.tt button{all:unset;box-sizing:border-box;position:relative;z-index:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  gap:7px;padding:5px 12px 5px 6px;border-radius:999px;white-space:nowrap;font:700 .85rem var(--body,system-ui,sans-serif);
+  color:var(--ink-soft);transition:color .3s}
+.tt button:hover{color:var(--ink)}
+.tt button[aria-pressed="true"]{color:#fff}
+.tt button:focus-visible{outline:3px solid var(--amber,#f4b53f);outline-offset:1px}
+.tt-ico{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.35);overflow:hidden}
+.tt-ico img{display:block;width:20px;height:20px;object-fit:contain}
 
-/* smooth fade when the browser has no View Transitions */
+@media (max-width:860px){
+  .tt{margin-left:auto;order:1}
+  .menu-btn{order:2}
+}
+@media (max-width:560px){
+  .tt button span{display:none}
+  .tt button{padding:5px 7px}
+  html.has-tt .bar{gap:8px}
+  html.has-tt .brand{font-size:.95rem;gap:8px}
+  html.has-tt .brand img{width:34px;height:34px}
+}
+
+/* circular colour reveal (View Transitions) */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+
+/* simple fade when the browser has no View Transitions */
 html.theme-anim,html.theme-anim *{transition:background-color .45s,color .45s,border-color .45s!important}
 @media (prefers-reduced-motion:reduce){
+  .tt-knob{transition:none}
   html.theme-anim,html.theme-anim *{transition:none!important}
-  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
