@@ -1,0 +1,89 @@
+/* theme.css — ABM / Sirikatha theme switch
+   ABM theme = the site as it is now (no overrides).
+   Sirikatha theme = html[data-theme="siri"]  (main blue #1E4FBF from the shop stripe, logo cyan/green accents) */
+
+html[data-theme="siri"]{
+  color-scheme:dark;
+  --green:#1e4fbf; --green-deep:#8ec3ff; --glow:#2eb8f7;
+  --ink:#e8f1fb; --ink-soft:#a3b8d4; --paper:#071226; --mint:#0b1c3a; --line:#1c3560;
+}
+
+/* --- colour overrides, generated from every rule in the 5 pages that used the green palette --- */
+html[data-theme="siri"] .blobs i:nth-child(1){background:#bcd2f5}
+html[data-theme="siri"] .blobs i:nth-child(3){background:#a9c4f0}
+html[data-theme="siri"] .logo-card{background:linear-gradient(160deg,#1e4fbf 0%,#0f2d6e 55%,#050e20 100%);box-shadow:0 26px 50px rgba(30,79,191,.35)}
+html[data-theme="siri"] .lc-text strong{color:#2eb8f7}
+html[data-theme="siri"] .lc-text p{color:#e1ecfb}
+html[data-theme="siri"] header{background:rgba(7,18,38,.9)}
+html[data-theme="siri"] .brand img{filter:drop-shadow(0 0 6px rgba(46,184,247,.35))}
+html[data-theme="siri"] nav a:hover,html[data-theme="siri"] nav a[aria-current]{background:#0f2a58}
+html[data-theme="siri"] .btn-primary:hover{background:#2a63de}
+html[data-theme="siri"] .btn-ghost{border-color:#3b7bd6}
+html[data-theme="siri"] .hero{background:linear-gradient(160deg,#0f2f78 0%,#0a1c46 55%,#071226 100%)}
+html[data-theme="siri"] .blobs i:nth-child(1){background:#1b46a8}
+html[data-theme="siri"] .blobs i:nth-child(2){background:#0b6a3a}
+html[data-theme="siri"] .blobs i:nth-child(3){background:#0e3f86}
+html[data-theme="siri"] .badge{background:#0c2147;border-color:#234a85}
+html[data-theme="siri"] .logo-card{border:1px solid #2a55a8;box-shadow:0 26px 60px rgba(0,0,0,.55),0 0 50px rgba(46,184,247,.12)}
+html[data-theme="siri"] .label{background:#0c1e3d}
+html[data-theme="siri"] .check{background:linear-gradient(135deg,#0d2147,#0a1832)}
+html[data-theme="siri"] .check input,html[data-theme="siri"] .check select{background:#071226}
+html[data-theme="siri"] .card{background:#0c1e3d}
+html[data-theme="siri"] .card.done:hover{box-shadow:0 18px 34px rgba(0,0,0,.55),0 0 0 1px #3b7bd6}
+html[data-theme="siri"] .trust{background:#0a1a35}
+html[data-theme="siri"] footer{background:#040b1a}
+html[data-theme="siri"] .loader{background:#071226}
+html[data-theme="siri"] .loader img{filter:drop-shadow(0 0 18px rgba(46,184,247,.45))}
+html[data-theme="siri"] .ecg .base{stroke:rgba(46,184,247,.16)}
+html[data-theme="siri"] .logo-card::after{background:radial-gradient(circle at var(--mx,50%) var(--my,30%),rgba(46,184,247,.24),transparent 55%)}
+html[data-theme="siri"] .steps::after{box-shadow:0 0 12px rgba(46,184,247,.6)}
+html[data-theme="siri"] .steps li.on .num{box-shadow:0 0 0 7px rgba(46,184,247,.15)}
+html[data-theme="siri"] .values li{background:#0c1e3d}
+html[data-theme="siri"] .pcard{background:#0c1e3d}
+html[data-theme="siri"] .pcard.done:hover{box-shadow:0 18px 34px rgba(0,0,0,.55),0 0 0 1px #3b7bd6}
+html[data-theme="siri"] .cta{background:linear-gradient(135deg,#1e4fbf,#163b8f)}
+html[data-theme="siri"] .check textarea{background:#071226}
+html[data-theme="siri"] .vcard{background:#0c1e3d}
+html[data-theme="siri"] .vframe{background:#050e20}
+html[data-theme="siri"] .cat{background:#0c1e3d}
+html[data-theme="siri"] .cat-i{background:radial-gradient(circle at 50% 35%,#16494a,#0b1c3a)}
+html[data-theme="siri"] .cat.done:hover{border-color:#3b7bd6}
+html[data-theme="siri"] .sugg{background:#0c1e3d}
+html[data-theme="siri"] .chip{background:#10306b;border:1px solid #2a55a8}
+html[data-theme="siri"] .catpanel{background:#0c1e3d}
+html[data-theme="siri"] .cp-filter{background:#071226}
+html[data-theme="siri"] .cp-forms button.on{background:#10306b}
+html[data-theme="siri"] .cp-list li{background:#0a1832}
+html[data-theme="siri"] .cp-list li.on{background:#10306b}
+html[data-theme="siri"] .cp-list button{border:1px solid #3b7bd6}
+html[data-theme="siri"] .cp-list li.on button{color:#050e20}
+html[data-theme="siri"] .rx{background:#0c1e3d}
+html[data-theme="siri"] .rx-side{background:linear-gradient(160deg,#1e4fbf,#0f2d6e 70%,#050e20)}
+html[data-theme="siri"] .rx-side li::before{color:#050e20}
+html[data-theme="siri"] .rx-form input:not([type=file]),html[data-theme="siri"] .rx-form select{background:#071226}
+html[data-theme="siri"] .drop:hover,html[data-theme="siri"] .drop.over{background:rgba(46,184,247,.06)}
+html[data-theme="siri"] .rx-next{border:1px solid #3b7bd6;background:#0d2147}
+/* inline SVG illustrations */
+html[data-theme="siri"] svg [fill="#0b6b57"]{fill:#1e4fbf}
+html[data-theme="siri"] svg [fill="#c3e6d9"]{fill:#bcd2f5}
+html[data-theme="siri"] svg [fill="#d4ece2"]{fill:#cfe0f8}
+
+/* --- side switch --- */
+.theme-sw{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:95;display:flex;flex-direction:column;
+  background:var(--paper);border:1px solid var(--line);border-left:0;border-radius:0 14px 14px 0;overflow:hidden;
+  box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.theme-sw button{all:unset;box-sizing:border-box;cursor:pointer;writing-mode:vertical-rl;transform:rotate(180deg);
+  padding:16px 9px;font:700 .8rem var(--body,system-ui,sans-serif);letter-spacing:.04em;color:var(--ink-soft);
+  transition:background .3s,color .3s}
+.theme-sw button + button{border-top:1px solid var(--line)}
+.theme-sw button:hover{color:var(--ink)}
+.theme-sw button[aria-pressed="true"]{background:var(--green);color:#fff}
+.theme-sw button:focus-visible{outline:3px solid var(--amber,#f4b53f);outline-offset:-3px}
+@media (max-width:600px){.theme-sw button{padding:13px 7px;font-size:.72rem}}
+
+/* smooth fade when the browser has no View Transitions */
+html.theme-anim,html.theme-anim *{transition:background-color .45s,color .45s,border-color .45s!important}
+@media (prefers-reduced-motion:reduce){
+  html.theme-anim,html.theme-anim *{transition:none!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
