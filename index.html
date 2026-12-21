@@ -274,6 +274,24 @@ body:not(.ready) .loader img{animation-play-state:running!important}
   .tilt{width:100%;max-width:440px;margin-inline:auto}
   .card .art{height:auto;aspect-ratio:600/190}
 }
+/* medicine suggestions (same as medicines page) */
+.sugg-wrap{position:relative}
+.sugg{list-style:none;margin:6px 0 0;padding:6px;position:absolute;left:0;right:0;top:100%;z-index:20;background:#0d2229;border:1px solid var(--line);border-radius:12px;max-height:290px;overflow-y:auto;box-shadow:0 18px 36px rgba(0,0,0,.55)}
+.sugg li{padding:10px 12px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:.95rem;line-height:1.35}
+.sugg-name{font-weight:650}
+.sugg-group{margin-top:3px;color:#9db6b3;font-size:.82rem;line-height:1.25}
+.sugg li[aria-selected=true] .sugg-group,.sugg li:hover .sugg-group{color:#b5d6d0}
+.sugg li[aria-selected=true],.sugg li:hover{background:#12363a;color:var(--glow)}
+.sugg li.none{color:var(--ink-soft);cursor:default}
+.sugg li.none:hover{background:none;color:var(--ink-soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.chips:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#0f3a35;border:1px solid #1d5a4d;color:var(--glow);padding:5px 5px 5px 12px;border-radius:999px;font-size:.88rem;font-weight:600;max-width:100%}
+.chip span{overflow-wrap:anywhere}
+.chip button{flex:none;background:none;border:0;color:inherit;font-size:1.15rem;line-height:1;cursor:pointer;padding:2px 8px;border-radius:50%}
+.chip button:hover{background:rgba(255,255,255,.14)}
+.err{color:#ff8f7e;font-weight:600;min-height:1.2em}
+
 </style>
 <noscript><style>.loader{display:none}</style></noscript>
 <link rel="stylesheet" href="theme.css">
@@ -346,12 +364,16 @@ body:not(.ready) .loader img{animation-play-state:running!important}
     <div class="check">
       <div>
         <h2>Is your medicine in stock?</h2>
-        <p>Type the name and we will ask the pharmacy for you on WhatsApp. You get an answer before you travel.</p>
+        <p>Start typing the name and pick your item from our list. We will ask the pharmacy for you on WhatsApp, and you get an answer before you travel.</p>
       </div>
-      <form id="stockForm">
+      <form id="stockForm" autocomplete="off">
         <div>
           <label for="med">Medicine name and strength</label>
-          <input id="med" required placeholder="For example: Paracetamol 500 mg">
+          <div class="chips" id="chips" aria-live="polite"></div>
+          <div class="sugg-wrap">
+            <input id="med" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" placeholder="For example: Paracetamol 500 mg" enterkeyhint="search">
+            <ul class="sugg" id="sugg" role="listbox" aria-label="Matching items" hidden></ul>
+          </div>
         </div>
         <div>
           <label for="shop">Pharmacy</label>
@@ -360,6 +382,7 @@ body:not(.ready) .loader img{animation-play-state:running!important}
             <option value="94712068006">Sirikatha Pharmacy</option>
           </select>
         </div>
+        <p class="err" id="serr" role="alert"></p>
         <button class="btn btn-wa" type="submit">Ask on WhatsApp</button>
         <small>Prescription-only medicines need an uploaded prescription.</small>
       </form>
@@ -487,13 +510,105 @@ function updateStatus(){
 }
 updateStatus(); setInterval(updateStatus, 60000);
 
-document.getElementById('stockForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const med = document.getElementById('med').value.trim();
-  const num = document.getElementById('shop').value;
-  const msg = 'Hello, is ' + med + ' available? Please let me know the price.';
-  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-});
+/* stock check: item suggestions (list comes from items.js, loaded in the background) */
+(() => {
+  const $ = id => document.getElementById(id);
+  const med = $('med'), sugg = $('sugg'), chipsEl = $('chips'), serr = $('serr');
+  let selected = [], shown = [], active = -1, loading = null;
+
+  function loadItems(){
+    if (typeof ITEMS !== 'undefined') return Promise.resolve();
+    if (!loading) loading = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'items.js'; s.onload = ok; s.onerror = () => { loading = null; no(); };
+      document.head.appendChild(s);
+    });
+    return loading;
+  }
+  addEventListener('load', () => setTimeout(() => loadItems().catch(() => {}), 800));
+
+  function findItems(q){
+    if (typeof ITEMS === 'undefined') return [];
+    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!toks.length) return [];
+    const out = [];
+    for (let i = 0; i < NL.length; i++){
+      const s = NL[i];
+      if (toks.every(t => s.includes(t))) {
+        const r = s.startsWith(toks[0]) ? 0 : (s.split(/[^a-z0-9]+/).some(w => w.startsWith(toks[0])) ? 1 : 2);
+        out.push([r, s.length, i]);
+      }
+    }
+    out.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    return out.slice(0, 8).map(o => ITEMS[o[2]][0]);
+  }
+  function closeSugg(){ sugg.hidden = true; med.setAttribute('aria-expanded', 'false'); med.removeAttribute('aria-activedescendant'); active = -1; }
+  function setActive(i){
+    active = i;
+    [...sugg.children].forEach((li, k) => li.setAttribute('aria-selected', k === i));
+    if (i >= 0) { med.setAttribute('aria-activedescendant', 'opt' + i); sugg.children[i].scrollIntoView({block:'nearest'}); }
+  }
+  function renderSugg(){
+    const q = med.value.trim();
+    if (!q) { closeSugg(); return; }
+    shown = findItems(q).filter(n => !selected.includes(n));
+    sugg.innerHTML = ''; active = -1;
+    if (!shown.length) {
+      const li = document.createElement('li'); li.className = 'none';
+      li.textContent = typeof ITEMS === 'undefined' ? 'Loading our item list...' : 'No matching item in our list. You can still send what you typed.';
+      sugg.appendChild(li);
+    }
+    shown.forEach((n, i) => {
+      const li = document.createElement('li');
+      li.id = 'opt' + i; li.setAttribute('role', 'option');
+      const nameEl = document.createElement('div'); nameEl.className = 'sugg-name'; nameEl.textContent = n; li.appendChild(nameEl);
+      const group = typeof groupForMedicine === 'function' ? groupForMedicine(n) : '';
+      if (group) { const g = document.createElement('div'); g.className = 'sugg-group'; g.textContent = group; li.appendChild(g); }
+      li.addEventListener('mousedown', e => e.preventDefault());
+      li.addEventListener('click', () => pick(n));
+      sugg.appendChild(li);
+    });
+    sugg.hidden = false; med.setAttribute('aria-expanded', 'true');
+  }
+  function renderChips(){
+    chipsEl.innerHTML = '';
+    selected.forEach(n => {
+      const c = document.createElement('span'); c.className = 'chip';
+      const t = document.createElement('span'); t.textContent = n;
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Remove ' + n); b.textContent = '\u00d7';
+      b.addEventListener('click', () => { selected.splice(selected.indexOf(n), 1); renderChips(); });
+      c.append(t, b); chipsEl.appendChild(c);
+    });
+  }
+  function pick(n){
+    if (!selected.includes(n)) {
+      if (selected.length >= 10) { serr.textContent = 'You can ask about up to 10 items at a time.'; return; }
+      selected.push(n); serr.textContent = ''; renderChips();
+    }
+    med.value = ''; closeSugg(); med.focus();
+  }
+  const show = () => { renderSugg(); if (typeof ITEMS === 'undefined') loadItems().then(renderSugg, () => {}); };
+  med.addEventListener('input', show);
+  med.addEventListener('focus', show);
+  med.addEventListener('blur', () => setTimeout(closeSugg, 150));
+  med.addEventListener('keydown', e => {
+    const n = shown.length;
+    if (e.key === 'ArrowDown' && n && !sugg.hidden) { e.preventDefault(); setActive((active + 1) % n); }
+    else if (e.key === 'ArrowUp' && n && !sugg.hidden) { e.preventDefault(); setActive((active - 1 + n) % n); }
+    else if (e.key === 'Enter' && active >= 0 && !sugg.hidden) { e.preventDefault(); pick(shown[active]); }
+    else if (e.key === 'Escape') { closeSugg(); }
+  });
+  $('stockForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const typed = med.value.trim(), items = selected.concat(typed ? [typed] : []);
+    if (!items.length) { serr.textContent = 'Please type an item name and choose it from the list.'; med.focus(); return; }
+    serr.textContent = '';
+    const msg = items.length === 1
+      ? 'Hello, I would like to ask about ' + items[0] + '. Is it available? Please let me know the price.'
+      : 'Hello, I would like to ask if these items are available:\n' + items.map((n, i) => (i + 1) + '. ' + n).join('\n') + '\nPlease let me know the price.';
+    window.open('https://wa.me/' + $('shop').value + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  });
+})();
 
 /* animations */
 const h1 = document.querySelector('h1');
