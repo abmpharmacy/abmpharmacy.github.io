@@ -404,6 +404,8 @@ body:not(.ready) .loader img{animation-play-state:running!important}
             <ul class="sugg" id="sugg" role="listbox" aria-label="Matching items" hidden></ul>
           </div>
         </div>
+        <div><label for="customerName">Your name</label><input id="customerName" type="text" autocomplete="name" placeholder="Your full name" required></div>
+        <div><label for="customerPhone">WhatsApp number</label><input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0771234567" required></div>
         <div><label for="shop">Pharmacy</label><select id="shop"><option value="94768961778">ABM Pharmacy</option><option value="94712068006">Sirikatha Pharmacy</option></select></div>
         <p class="err" id="serr" role="alert"></p>
         <button class="btn btn-wa" type="submit">Ask on WhatsApp</button>
@@ -423,7 +425,9 @@ body:not(.ready) .loader img{animation-play-state:running!important}
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
 </a>
 <script src="items.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+window.abmDb = window.abmDb || supabase.createClient('https://rymngkcbfmbjdcpylhif.supabase.co','sb_publishable_nktyvq7Ey9Sa20nm4E_rwA_1zTsnQdQ');
 /* OPENING HOURS (24-hour clock, Sri Lanka time). Edit here. */
 const HOURS = {
   abm:  { normal: [8, 22] },
@@ -586,15 +590,28 @@ med.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && active >= 0 && !sugg.hidden) { e.preventDefault(); pick(shown[active]); }
   else if (e.key === 'Escape') { closeSugg(); }
 });
-$('stockForm').addEventListener('submit', e => {
+$('stockForm').addEventListener('submit', async e => {
   e.preventDefault();
   const typed = med.value.trim(), items = selected.concat(typed ? [typed] : []);
   if (!items.length) { serr.textContent = 'Please type an item name and choose it from the list.'; med.focus(); return; }
+  const customerName = $('customerName').value.trim(), customerPhone = $('customerPhone').value.trim();
+  if (!customerName) { serr.textContent = 'Please enter your name.'; $('customerName').focus(); return; }
+  if (!/^\+?[0-9 ]{9,15}$/.test(customerPhone)) { serr.textContent = 'Please enter a valid WhatsApp number.'; $('customerPhone').focus(); return; }
   serr.textContent = '';
   const msg = items.length === 1
     ? 'Hello, I would like to ask about ' + items[0] + '. Is it available? Please let me know the price.'
     : 'Hello, I would like to ask if these items are available:\n' + items.map((n, i) => (i + 1) + '. ' + n).join('\n') + '\nPlease let me know the price.';
-  window.open('https://wa.me/' + $('shop').value + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  const shopCode = $('shop').value === '94768961778' ? 'A' : 'S';
+  const orderNo = 'MED-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2,5).toUpperCase();
+  const submitBtn = $('stockForm').querySelector('button[type="submit"]'); submitBtn.disabled = true; submitBtn.textContent = 'Sending request…';
+  try {
+    const { error } = await window.abmDb.from('orders').insert({order_no:orderNo,shop:shopCode,name:customerName,phone:customerPhone,status:'pending',request_type:'medicine',items:items.join('\n')});
+    if (error) throw error;
+    const fullMsg = msg + '\nName: ' + customerName + '\nWhatsApp: ' + customerPhone + '\nRequest No: ' + orderNo;
+    window.open('https://wa.me/' + $('shop').value + '?text=' + encodeURIComponent(fullMsg), '_blank', 'noopener');
+    serr.textContent = 'Request sent to the pharmacy. Reference: ' + orderNo;
+  } catch (err) { console.error(err); serr.textContent = 'Could not submit the request. Please try again or contact us on WhatsApp.'; }
+  finally { submitBtn.disabled = false; submitBtn.textContent = 'Ask on WhatsApp'; }
 });
 
 /* category panel */
