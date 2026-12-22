@@ -614,9 +614,10 @@ updateStatus(); setInterval(updateStatus, 60000);
     ? 'Hello, I would like to ask about ' + items[0] + '. Is it available? Please let me know the price.'
     : 'Hello, I would like to ask if these items are available:\n' + items.map((n, i) => (i + 1) + '. ' + n).join('\n') + '\nPlease let me know the price.';
   const shopCode = $('shop').value === '94768961778' ? 'A' : 'S';
-  const orderNo = 'MED-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2,5).toUpperCase();
   const submitBtn = $('stockForm').querySelector('button[type="submit"]'); submitBtn.disabled = true; submitBtn.textContent = 'Sending request…';
   try {
+    const { data: orderNo, error: numberError } = await window.abmDb.rpc('next_order_number', { p_shop: shopCode });
+    if (numberError || !orderNo) throw numberError || new Error('Could not generate order number');
     const { error } = await window.abmDb.from('orders').insert({order_no:orderNo,shop:shopCode,name:customerName,phone:customerPhone,status:'pending',request_type:'medicine',items:items.join('\n')});
     if (error) throw error;
     const fullMsg = msg + '\nName: ' + customerName + '\nWhatsApp: ' + customerPhone + '\nRequest No: ' + orderNo;
