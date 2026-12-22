@@ -502,11 +502,12 @@ $('rxForm').addEventListener('submit', async e => {
   $('err').textContent = '';
   const submitBtn = $('rxForm').querySelector('button[type="submit"]');
   submitBtn.disabled = true; submitBtn.textContent = 'Uploading securely…';
-  const orderNo = 'RX-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2,5).toUpperCase();
   const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const path = s.code + '/' + orderNo + '.' + ext;
   const waTab = window.open('about:blank', '_blank');
   try {
+    const { data: orderNo, error: numberError } = await db.rpc('next_order_number', { p_shop: s.code });
+    if (numberError || !orderNo) throw numberError || new Error('Could not generate order number');
+    const path = s.code + '/' + orderNo + '.' + ext;
     const { error: uploadError } = await db.storage.from('prescriptions').upload(path, file, {contentType:file.type || 'application/octet-stream', upsert:false});
     if (uploadError) throw uploadError;
     const { error: rowError } = await db.from('orders').insert({order_no:orderNo,shop:s.code,name,phone,status:'pending',request_type:'prescription',prescription_path:path,prescription_name:file.name,prescription_mime:file.type || null});
