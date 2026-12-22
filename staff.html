@@ -235,7 +235,7 @@ function applyShop(){
  document.querySelectorAll('[data-shop]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.shop===shop)));
 }
 function setStatus(o,s){return db.from('orders').update({status:s,ready_at:s==='ready'?new Date().toISOString():null}).eq('order_no',o.order_no).select()}
-function waLink(o){let n=String(o.phone||'').replace(/\D/g,'');if(n[0]==='0')n='94'+n.slice(1);const msg=`Your order ${o.order_no} is ready to collect at ${o.shop==='A'?'ABM':'Sirikatha'} Pharmacy.`;return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`}
+function waLink(o){let n=String(o.phone||'').replace(/\D/g,'');if(n[0]==='0')n='94'+n.slice(1);const note=String(o.staff_note||'').trim();const msg=`Your order ${o.order_no} is ready to collect at ${o.shop==='A'?'ABM':'Sirikatha'} Pharmacy.${note?'\n\nMessage from the pharmacy: '+note:''}`;return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`}
 
 function closePrescription(){const modal=$('#rxModal');$('#rxImage').removeAttribute('src');$('#rxFrame').removeAttribute('src');modal.hidden=true;document.body.style.overflow=''}
 function openPrescription(url,name,mime){const modal=$('#rxModal'),img=$('#rxImage'),frame=$('#rxFrame'),msg=$('#rxMessage');$('#rxTitle').textContent=name||'Prescription';img.hidden=true;frame.hidden=true;msg.hidden=true;img.removeAttribute('src');frame.removeAttribute('src');modal.hidden=false;document.body.style.overflow='hidden';const type=String(mime||'').toLowerCase(),path=String(name||'').toLowerCase();if(type.includes('pdf')||path.endsWith('.pdf')){frame.hidden=false;frame.src=url}else if(type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(path)){img.hidden=false;img.onload=()=>{};img.onerror=()=>{img.hidden=true;msg.hidden=false;msg.textContent='This image format cannot be previewed on this device. Please open the staff page in Chrome.'};img.src=url}else{frame.hidden=false;frame.src=url}}
@@ -256,14 +256,14 @@ function card(o){
  if(o.items){const items=document.createElement('p');items.className='customer';items.textContent='Requested items: '+o.items;a.append(items)}
   if(o.request_type==='prescription' && o.prescription_path){const viewRx=document.createElement('button');viewRx.type='button';viewRx.className='action';viewRx.style.margin='0 0 12px';viewRx.textContent='View prescription';viewRx.onclick=async()=>{viewRx.disabled=true;viewRx.textContent='Loading prescription…';try{const {data,error}=await db.storage.from('prescriptions').createSignedUrl(o.prescription_path,300);if(error||!data?.signedUrl)throw error||new Error('No signed URL returned');openPrescription(data.signedUrl,o.prescription_name||o.prescription_path,o.prescription_mime||'');}catch(err){console.error('[Staff Orders] Prescription preview error:',err);toast('Cannot load prescription. Check Storage permissions and staff sign-in.')}finally{viewRx.disabled=false;viewRx.textContent='View prescription'}};a.append(viewRx)}
  const noteWrap=document.createElement('div');noteWrap.className='note-box';
- const noteLabel=document.createElement('label');noteLabel.textContent='Staff note · internal';
- const noteInput=document.createElement('textarea');noteInput.maxLength=500;noteInput.placeholder='Add a short note for this order…';noteInput.value=o.staff_note||'';
+ const noteLabel=document.createElement('label');noteLabel.textContent='Message for customer';
+ const noteInput=document.createElement('textarea');noteInput.maxLength=500;noteInput.placeholder='Add a message the customer should see…';noteInput.value=o.staff_note||'';
  const noteActions=document.createElement('div');noteActions.className='note-actions';
- const noteHint=document.createElement('small');noteHint.textContent='Visible to staff only';
+ const noteHint=document.createElement('small');noteHint.textContent='Included in the WhatsApp message when you send it';
  const noteSave=document.createElement('button');noteSave.type='button';noteSave.className='note-save';noteSave.textContent='Save note';
  noteSave.onclick=async()=>{noteSave.disabled=true;noteSave.textContent='Saving…';const{error}=await db.from('orders').update({staff_note:noteInput.value.trim()||null}).eq('order_no',o.order_no);noteSave.disabled=false;noteSave.textContent='Save note';if(error){toast('Note not saved. Add the staff_note column in Supabase first.');return}o.staff_note=noteInput.value.trim();toast('Staff note saved for '+o.order_no)};
  noteActions.append(noteHint,noteSave);noteWrap.append(noteLabel,noteInput,noteActions);a.append(noteWrap);
- if(o.staff_note){const saved=document.createElement('div');saved.className='note-display';saved.textContent='Note: '+o.staff_note;a.append(saved)}
+ if(o.staff_note){const saved=document.createElement('div');saved.className='note-display';saved.textContent='Customer message: '+o.staff_note;a.append(saved)}
  if(o.status==='pending'){
   const b=document.createElement('button');b.className='action';b.textContent='✓  Mark as ready';
   b.onclick=async()=>{b.disabled=true;b.textContent='Saving…';const{data,error}=await setStatus(o,'ready');if(error||!data||!data.length){b.disabled=false;b.textContent='✓  Mark as ready';return toast('Could not save. Check connection and retry.','Retry',load)}
