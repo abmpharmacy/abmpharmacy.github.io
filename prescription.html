@@ -400,6 +400,7 @@ body:not(.ready) .loader img{animation-play-state:running!important}
 <a class="float-wa" href="https://wa.me/94712068006?text=Hello,%20I%20have%20an%20inquiry%20regarding%20medicines." aria-label="Chat on WhatsApp">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg>
 </a>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* OPENING HOURS (24-hour clock, Sri Lanka time). Edit here. */
 const HOURS = {
@@ -470,7 +471,8 @@ addEventListener('scroll', onScroll, {passive:true}); onScroll();
 const btn = document.querySelector('.menu-btn'), nav = document.getElementById('nav');
 btn.addEventListener('click', () => { const o = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', o); });
 
-const SHOPS = { abm: { n: 'ABM Pharmacy', wa: '94768961778' }, siri: { n: 'Sirikatha Pharmacy', wa: '94712068006' } };
+const db = supabase.createClient('https://rymngkcbfmbjdcpylhif.supabase.co','sb_publishable_nktyvq7Ey9Sa20nm4E_rwA_1zTsnQdQ');
+const SHOPS = { abm: { n: 'ABM Pharmacy', wa: '94768961778', code:'A' }, siri: { n: 'Sirikatha Pharmacy', wa: '94712068006', code:'S' } };
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search).get('shop');
 if (SHOPS[qs]) $('rshop').value = qs;
@@ -491,23 +493,38 @@ $('drop').addEventListener('drop', e => {
   try { const dt = new DataTransfer(); dt.items.add(f); $('rfile').files = dt.files; } catch (_) {}
   setFile(f);
 });
-$('rxForm').addEventListener('submit', e => {
+$('rxForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('rname').value.trim(), phone = $('rphone').value.trim(), s = SHOPS[$('rshop').value];
   if (!name) { $('err').textContent = 'Please enter your name.'; $('rname').focus(); return; }
   if (!/^\+?[0-9 ]{9,15}$/.test(phone)) { $('err').textContent = 'Please enter a valid WhatsApp number, for example 0771234567.'; $('rphone').focus(); return; }
   if (!file) { $('err').textContent = 'Please choose a photo of your prescription.'; return; }
   $('err').textContent = '';
-  const msg = 'Hello, I would like to send a prescription.\nName: ' + name + '\nWhatsApp: ' + phone + '\nI am attaching the photo now.';
-  const url = 'https://wa.me/' + s.wa + '?text=' + encodeURIComponent(msg);
-  window.open(url, '_blank', 'noopener');
+  const submitBtn = $('rxForm').querySelector('button[type="submit"]');
+  submitBtn.disabled = true; submitBtn.textContent = 'Uploading securely…';
+  const orderNo = 'RX-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2,5).toUpperCase();
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path = s.code + '/' + orderNo + '.' + ext;
+  const waTab = window.open('about:blank', '_blank');
+  try {
+    const { error: uploadError } = await db.storage.from('prescriptions').upload(path, file, {contentType:file.type || 'application/octet-stream', upsert:false});
+    if (uploadError) throw uploadError;
+    const { error: rowError } = await db.from('orders').insert({order_no:orderNo,shop:s.code,name,phone,status:'pending',request_type:'prescription',prescription_path:path,prescription_name:file.name,prescription_mime:file.type || null});
+    if (rowError) { await db.storage.from('prescriptions').remove([path]); throw rowError; }
+    const msg = 'Hello, I have submitted a prescription through the website.\nName: ' + name + '\nWhatsApp: ' + phone + '\nRequest No: ' + orderNo + '\nPlease check your Staff App.';
+    const url = 'https://wa.me/' + s.wa + '?text=' + encodeURIComponent(msg);
+    if (waTab) waTab.location.href = url; else $('reopen').href = url;
   $('reopen').href = url;
   $('nextT').textContent = 'Last step: send your photo to ' + s.n;
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   $('shareBtn').hidden = !canShare;
   $('shareBtn').onclick = () => navigator.share({ files: [file], text: msg }).catch(() => {});
-  $('next').hidden = false;
-  $('next').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('next').hidden = false;
+    $('nextT').textContent = 'Prescription received · ' + orderNo;
+    $('next').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (err) {
+    console.error(err); $('err').textContent = 'Upload failed. Please try again or contact the pharmacy on WhatsApp.';
+  } finally { submitBtn.disabled = false; submitBtn.textContent = 'Submit via WhatsApp'; }
 });
 </script>
 </body>
