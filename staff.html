@@ -184,7 +184,7 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
  </div></div>
  <main class="shell">
   <section class="hero">
-   <div><div class="eyebrow">Order management</div><h1 id="greeting">Good day.</h1><p class="sub" id="pageSub">Keep track of incoming orders.</p><p class="sub" id="dateLine"></p></div>
+   <div><div class="eyebrow">Order management</div><h1 id="greeting">Good day.</h1><p class="sub" id="pageSub">Keep track of incoming orders.</p><p class="sub" id="dateLine"></p><button type="button" class="logout" id="enableAlerts" style="margin-top:10px">Enable order notifications</button></div>
    <img class="hero-logo" id="heroLogo" src="logo.png" alt="">
   </section>
   <section class="stats" aria-label="Order summary">
@@ -220,13 +220,15 @@ const assets={A:{name:'ABM PHARMACY',title:'ABM PHARMACY',logo:'logo.png',theme:
 let shop=localStorage.getItem('shop')==='S'?'S':'A';
 let view='pending',seen=new Set(),run=0,toastTimer,live=null;
 function updateGreeting(){
- const h=new Date().getHours();const word=h>=5&&h<12?'Good Morning':h>=12&&h<17?'Good Afternoon':h>=17&&h<21?'Good Evening':'Good Night';
+ const h=new Date().getHours();const word=h>=4&&h<12?'Good Morning':h>=12&&h<17?'Good Afternoon':h>=17&&h<21?'Good Evening':'Good Night';
  $('#greeting').textContent=word+'!';
  $('#dateLine').textContent=new Date().toLocaleDateString('en-LK',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
 let popupTimer;
 function pharmacyPopup(){const el=$('#pharmacyPopup');$('#popupName').textContent=assets[shop].name;el.classList.remove('hide');el.classList.add('show');clearTimeout(popupTimer);popupTimer=setTimeout(()=>{el.classList.remove('show');el.classList.add('hide')},1750)}
 function toast(msg,label,fn){const t=$('#toast'),s=t.querySelector('span'),b=t.querySelector('button');s.textContent=msg;b.textContent=label||'Close';b.onclick=()=>{t.hidden=true;if(fn)fn()};t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,6500)}
+function playOrderAlert(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=880;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+.025);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.38);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.4);osc.onended=()=>ctx.close()}catch(e){console.warn('Order alert sound unavailable',e)}}
+function notifyNewOrder(o){const message='New order received: '+o.order_no+' · '+(o.shop==='A'?'ABM':'Sirikatha');toast(message);playOrderAlert();if('Notification'in window&&Notification.permission==='granted'){try{new Notification('New pharmacy order',{body:message,tag:'order-'+o.order_no})}catch(e){console.warn('Browser notification unavailable',e)}}}
 function applyShop(){
  const a=assets[shop];root.dataset.theme=a.theme;localStorage.setItem('shop',shop);localStorage.setItem('abm-theme',a.theme);
  $('#brandLogo').src=a.logo;$('#heroLogo').src=a.logo;$('#loginLogo').src=a.logo;
@@ -298,12 +300,14 @@ function switchShop(next,button){
  else{root.classList.add('theme-anim');update();setTimeout(()=>root.classList.remove('theme-anim'),450)}
 }
 document.querySelectorAll('[data-shop]').forEach(b=>b.addEventListener('click',()=>switchShop(b.dataset.shop,b)));
+$('#enableAlerts').addEventListener('click',async()=>{if(!('Notification'in window)){toast('This browser does not support notifications. In-app alerts will still work while the app is open.');return}try{const permission=await Notification.requestPermission();if(permission==='granted'){playOrderAlert();$('#enableAlerts').textContent='Notifications enabled';toast('Order notifications enabled.')}else{toast('Notifications are blocked. Allow them in your browser or device settings.')}}catch(e){toast('Could not enable notifications on this device.')}});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(view===b.dataset.view)return;view=b.dataset.view;paint();const list=$('#list');list.classList.remove('switching');void list.offsetWidth;list.classList.add('switching');load()}));
 $('#q').addEventListener('input',load);
 $('#login').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#loginBtn');btn.disabled=true;btn.textContent='Signing in…';$('#err').textContent='';const{data,error}=await db.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});btn.disabled=false;btn.textContent='Sign in to dashboard';if(error){$('#err').textContent='Sign-in failed. Check your details and connection.';return}show(data.session)});
-async function show(session){$('#login').hidden=!!session;$('#app').hidden=!session;if(session){updateGreeting();applyShop();paint();load();if(!live)live=db.channel('staff-orders').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{if(p.eventType==='INSERT'&&p.new.shop===shop){if(navigator.vibrate)navigator.vibrate([70,50,70]);toast('New order received: '+p.new.order_no)}load()}).subscribe()}}
+async function show(session){$('#login').hidden=!!session;$('#app').hidden=!session;if(session){updateGreeting();applyShop();paint();load();if(!live)live=db.channel('staff-orders').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{if(p.eventType==='INSERT'&&p.new.shop===shop){if(navigator.vibrate)navigator.vibrate([70,50,70]);notifyNewOrder(p.new)}load()}).subscribe()}}
 $('#logout').addEventListener('click',async()=>{await db.auth.signOut();if(live){db.removeChannel(live);live=null}show(null)});
 applyShop();
+setInterval(updateGreeting,60000);
 $('#refreshApp').addEventListener('click',()=>{const url=new URL(window.location.href);url.searchParams.set('refresh',String(Date.now()));window.location.replace(url.toString())});
 db.auth.getSession().then(({data})=>show(data.session));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden)load()});
