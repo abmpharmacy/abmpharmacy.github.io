@@ -1,1 +1,13 @@
-{"name":"ABM Staff Orders","short_name":"Orders","start_url":"staff.html","display":"standalone","background_color":"#06151a","theme_color":"#06151a","icons":[{"src":"logo.png","sizes":"any","type":"image/png"}]}
+{
+  "name": "ABM / Sirikatha Staff Orders",
+  "short_name": "Staff Orders",
+  "start_url": "staff.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#061a19",
+  "theme_color": "#061a19",
+  "icons": [
+    {"src":"logo.png","sizes":"any","type":"image/png"},
+    {"src":"sirikatha-logo.png","sizes":"any","type":"image/png"}
+  ]
+}
