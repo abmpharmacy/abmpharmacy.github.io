@@ -144,6 +144,16 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
 @keyframes themeOld{to{opacity:.45;filter:blur(3px)}}
 @keyframes themeNew{from{opacity:.35;filter:blur(5px)}to{opacity:1;filter:blur(0)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* In-app prescription preview for installed/mobile staff app */
+#rxModal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.rx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 4px}
+.rx-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:750;color:#fff}
+.rx-close{flex:none;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 15px;background:#173a36;color:#fff;font-weight:800}
+.rx-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;border-radius:14px;background:#101918}
+#rxImage{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#rxFrame{width:100%;height:100%;min-height:70vh;border:0;background:#fff}
+#rxMessage{padding:24px;color:#fff;text-align:center;font-size:14px}
 </style>
 </head>
 <body>
@@ -196,6 +206,11 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
 </div>
 <div id="toast" hidden><span></span><button type="button"></button></div>
 <div id="pharmacyPopup" aria-live="polite"><div class="popup-symbol">✚</div><strong id="popupName">ABM PHARMACY</strong><small>Pharmacy workspace switched</small></div>
+<div id="rxModal" hidden role="dialog" aria-modal="true" aria-label="Prescription preview">
+ <div class="rx-head"><div class="rx-title" id="rxTitle">Prescription</div><button type="button" class="rx-close" id="rxClose">Close ✕</button></div>
+ <div class="rx-stage"><img id="rxImage" alt="Prescription image" hidden><iframe id="rxFrame" title="Prescription PDF" hidden></iframe><div id="rxMessage" hidden></div></div>
+</div>
+
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -221,6 +236,13 @@ function applyShop(){
 }
 function setStatus(o,s){return db.from('orders').update({status:s,ready_at:s==='ready'?new Date().toISOString():null}).eq('order_no',o.order_no).select()}
 function waLink(o){let n=String(o.phone||'').replace(/\D/g,'');if(n[0]==='0')n='94'+n.slice(1);const msg=`Your order ${o.order_no} is ready to collect at ${o.shop==='A'?'ABM':'Sirikatha'} Pharmacy.`;return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`}
+
+function closePrescription(){const modal=$('#rxModal');$('#rxImage').removeAttribute('src');$('#rxFrame').removeAttribute('src');modal.hidden=true;document.body.style.overflow=''}
+function openPrescription(url,name,mime){const modal=$('#rxModal'),img=$('#rxImage'),frame=$('#rxFrame'),msg=$('#rxMessage');$('#rxTitle').textContent=name||'Prescription';img.hidden=true;frame.hidden=true;msg.hidden=true;img.removeAttribute('src');frame.removeAttribute('src');modal.hidden=false;document.body.style.overflow='hidden';const type=String(mime||'').toLowerCase(),path=String(name||'').toLowerCase();if(type.includes('pdf')||path.endsWith('.pdf')){frame.hidden=false;frame.src=url}else if(type.startsWith('image/')||/\\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(path)){img.hidden=false;img.onload=()=>{};img.onerror=()=>{img.hidden=true;msg.hidden=false;msg.textContent='This image format cannot be previewed on this device. Please open the staff page in Chrome.'};img.src=url}else{frame.hidden=false;frame.src=url}}
+$('#rxClose').addEventListener('click',closePrescription);
+$('#rxModal').addEventListener('click',e=>{if(e.target.id==='rxModal')closePrescription()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#rxModal').hidden)closePrescription()});
+
 function card(o){
  const a=document.createElement('article');a.className='order';
  const top=document.createElement('div');top.className='order-top';
@@ -232,7 +254,7 @@ function card(o){
  const customer=document.createElement('p');customer.className='customer';customer.append(document.createTextNode((o.name||'Customer')+' · '));
  const tel=document.createElement('a');tel.textContent=o.phone||'No phone';if(o.phone)tel.href='tel:'+String(o.phone).replace(/[^\d+]/g,'');customer.append(tel);a.append(customer);
  if(o.items){const items=document.createElement('p');items.className='customer';items.textContent='Requested items: '+o.items;a.append(items)}
-  if(o.request_type==='prescription' && o.prescription_path){const viewRx=document.createElement('button');viewRx.type='button';viewRx.className='action';viewRx.style.margin='0 0 12px';viewRx.textContent='View prescription';viewRx.onclick=async()=>{const tab=window.open('about:blank','_blank');viewRx.disabled=true;viewRx.textContent='Opening securely…';try{const {data,error}=await db.storage.from('prescriptions').createSignedUrl(o.prescription_path,120);if(error||!data?.signedUrl)throw error||new Error('No signed URL returned');if(tab)tab.location.href=data.signedUrl;else window.location.href=data.signedUrl;}catch(err){console.error('[Staff Orders] Prescription open error:',err);if(tab)tab.close();toast('Cannot open prescription. Check Storage permissions and sign-in.')}finally{viewRx.disabled=false;viewRx.textContent='View prescription'}};a.append(viewRx)}
+  if(o.request_type==='prescription' && o.prescription_path){const viewRx=document.createElement('button');viewRx.type='button';viewRx.className='action';viewRx.style.margin='0 0 12px';viewRx.textContent='View prescription';viewRx.onclick=async()=>{viewRx.disabled=true;viewRx.textContent='Loading prescription…';try{const {data,error}=await db.storage.from('prescriptions').createSignedUrl(o.prescription_path,300);if(error||!data?.signedUrl)throw error||new Error('No signed URL returned');openPrescription(data.signedUrl,o.prescription_name||o.prescription_path,o.prescription_mime||'');}catch(err){console.error('[Staff Orders] Prescription preview error:',err);toast('Cannot load prescription. Check Storage permissions and staff sign-in.')}finally{viewRx.disabled=false;viewRx.textContent='View prescription'}};a.append(viewRx)}
  const noteWrap=document.createElement('div');noteWrap.className='note-box';
  const noteLabel=document.createElement('label');noteLabel.textContent='Staff note · internal';
  const noteInput=document.createElement('textarea');noteInput.maxLength=500;noteInput.placeholder='Add a short note for this order…';noteInput.value=o.staff_note||'';
