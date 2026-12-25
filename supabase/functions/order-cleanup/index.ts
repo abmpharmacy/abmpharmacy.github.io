@@ -60,8 +60,17 @@ Deno.serve(async (req) => {
         .select("role")
         .eq("id", authData.user.id)
         .maybeSingle();
-      if (profileError || !profile || !["admin", "staff"].includes(profile.role)) {
-        return respond({ error: "Not authorized to delete orders" }, 403);
+      if (profileError) {
+        console.error("Staff profile lookup failed:", profileError.message, "user:", authData.user.id);
+        return respond({ error: "Staff permission lookup failed" }, 500);
+      }
+      if (!profile) {
+        console.error("No staff profile found for authenticated user:", authData.user.id);
+        return respond({ error: "Staff profile not found" }, 403);
+      }
+      if (!["admin", "staff"].includes(profile.role)) {
+        console.error("User role is not allowed to delete orders:", profile.role, "user:", authData.user.id);
+        return respond({ error: "Account role is not allowed to delete orders" }, 403);
       }
       if (typeof body.order_no !== "string" || !body.order_no.trim()) {
         return respond({ error: "Missing order number" }, 400);
