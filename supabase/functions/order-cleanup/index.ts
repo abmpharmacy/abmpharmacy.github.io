@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://abmpharmacy.github.io",
+  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
       if (!isCron) return respond({ error: "Forbidden" }, 403);
     } else if (action === "delete") {
       const authorization = req.headers.get("Authorization") || "";
-      const token = authorization.replace(/^Bearer\\s+/i, "");
+      const token = authorization.replace(/^Bearer\s+/i, "");
       if (!token) return respond({ error: "Sign-in required" }, 401);
 
       const authClient = createClient(supabaseUrl, anonKey);
