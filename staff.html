@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="app-version" content="2026.12.25.3">
+<meta name="app-version" content="2026.12.25.4">
 <meta name="theme-color" content="#061a19">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -167,6 +167,7 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
   <input class="field" id="em" type="text" inputmode="numeric" placeholder="Username" autocomplete="username" required>
   <input class="field" id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
   <button class="action" id="loginBtn">Sign in to dashboard</button>
+  <button class="logout" id="passkeyLogin" type="button" style="width:100%;margin-top:12px">Sign in with Face ID / Fingerprint</button>
   <p class="error" id="err" aria-live="polite"></p>
  </div>
 </form>
@@ -185,7 +186,7 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
  </div></div>
  <main class="shell">
   <section class="hero">
-   <div><div class="eyebrow">Order management</div><h1 id="greeting">Good day.</h1><p class="sub" id="pageSub">Keep track of incoming orders.</p><p class="sub" id="dateLine"></p><button type="button" class="logout" id="enableAlerts" style="margin-top:10px">Enable order notifications</button></div>
+   <div><div class="eyebrow">Order management</div><h1 id="greeting">Good day.</h1><p class="sub" id="pageSub">Keep track of incoming orders.</p><p class="sub" id="dateLine"></p><button type="button" class="logout" id="enableAlerts" style="margin-top:10px">Enable order notifications</button><br><button type="button" class="logout" id="enablePasskey" style="margin-top:9px">Enable Face ID / Fingerprint</button></div>
    <img class="hero-logo" id="heroLogo" src="logo.png" alt="">
   </section>
   <section class="stats" aria-label="Order summary">
@@ -213,9 +214,9 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
 </div>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0/dist/umd/supabase.js"></script>
 <script>
-const db=supabase.createClient('https://rymngkcbfmbjdcpylhif.supabase.co','sb_publishable_nktyvq7Ey9Sa20nm4E_rwA_1zTsnQdQ');
+const db=supabase.createClient('https://rymngkcbfmbjdcpylhif.supabase.co','sb_publishable_nktyvq7Ey9Sa20nm4E_rwA_1zTsnQdQ',{auth:{experimental:{passkey:true}}});
 const $=s=>document.querySelector(s),root=document.documentElement;
 const assets={A:{name:'ABM PHARMACY',title:'ABM PHARMACY',logo:'logo.png',theme:'abm',color:'#061a19'},S:{name:'SIRIKATHA PHARMACY',title:'SIRIKATHA PHARMACY',logo:'sirikatha-logo.png',theme:'siri',color:'#071226'}};
 let shop=localStorage.getItem('shop')==='S'?'S':'A';
@@ -305,6 +306,37 @@ document.querySelectorAll('[data-shop]').forEach(b=>b.addEventListener('click',(
 $('#enableAlerts').addEventListener('click',async()=>{if(!('Notification'in window)){toast('This browser does not support notifications. In-app alerts will still work while the app is open.');return}try{const permission=await Notification.requestPermission();if(permission==='granted'){playOrderAlert();$('#enableAlerts').textContent='Notifications enabled';toast('Order notifications enabled.')}else{toast('Notifications are blocked. Allow them in your browser or device settings.')}}catch(e){toast('Could not enable notifications on this device.')}});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(view===b.dataset.view)return;view=b.dataset.view;paint();const list=$('#list');list.classList.remove('switching');void list.offsetWidth;list.classList.add('switching');load()}));
 $('#q').addEventListener('input',load);
+
+// Passkey sign-in uses the device authenticator (Face ID, Touch ID, fingerprint,
+// device PIN, or a supported passkey provider). Biometrics never leave the device.
+$('#passkeyLogin').addEventListener('click',async()=>{
+ const btn=$('#passkeyLogin');btn.disabled=true;btn.textContent='Waiting for device verification…';$('#err').textContent='';
+ try{
+  if(!db.auth.signInWithPasskey)throw new Error('Passkeys are not available in this browser version.');
+  const{data,error}=await db.auth.signInWithPasskey();
+  if(error)throw error;
+  if(!data?.session)throw new Error('Passkey sign-in did not return a session.');
+  show(data.session);
+ }catch(err){
+  console.error('[Staff Orders] Passkey sign-in failed:',err);
+  $('#err').textContent=err.message==='passkey_disabled'?'Passkey login is not enabled in Supabase yet.':'Could not sign in with passkey. Use your username and password, or register this device first.';
+ }finally{btn.disabled=false;btn.textContent='Sign in with Face ID / Fingerprint'}
+});
+$('#enablePasskey').addEventListener('click',async()=>{
+ const btn=$('#enablePasskey');btn.disabled=true;btn.textContent='Setting up device passkey…';
+ try{
+  if(!db.auth.registerPasskey)throw new Error('Passkeys are not available in this browser version.');
+  const{data,error}=await db.auth.registerPasskey();
+  if(error)throw error;
+  btn.textContent='Face ID / Fingerprint enabled';
+  toast('This device passkey is registered. You can now sign in with Face ID / Fingerprint.');
+  $('#passkeyLogin').hidden=false;
+ }catch(err){
+  console.error('[Staff Orders] Passkey registration failed:',err);
+  btn.textContent='Enable Face ID / Fingerprint';
+  toast(err.message==='passkey_disabled'?'Enable Passkeys in Supabase Dashboard → Authentication → Passkeys first.':'Could not register a passkey: '+(err.message||'Please try again.'));
+ }finally{btn.disabled=false}
+});
 $('#login').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#loginBtn');btn.disabled=true;btn.textContent='Signing in…';$('#err').textContent='';const username=$('#em').value.trim();const loginEmail=username==='023'?'maleeshadeshanjana@gmail.com':username;const{data,error}=await db.auth.signInWithPassword({email:loginEmail,password:$('#pw').value});btn.disabled=false;btn.textContent='Sign in to dashboard';if(error){$('#err').textContent='Sign-in failed. Check your details and connection.';return}show(data.session)});
 async function show(session){$('#login').hidden=!!session;$('#app').hidden=!session;if(session){updateGreeting();applyShop();paint();load();if(!live)live=db.channel('staff-orders').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{if(p.eventType==='INSERT'&&p.new.shop===shop){if(navigator.vibrate)navigator.vibrate([70,50,70]);notifyNewOrder(p.new)}load()}).subscribe()}}
 $('#logout').addEventListener('click',async()=>{await db.auth.signOut();if(live){db.removeChannel(live);live=null}show(null)});
@@ -315,7 +347,7 @@ db.auth.getSession().then(({data})=>show(data.session));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden){load();checkForAppUpdate()}});
 
 // Check the published page version so an installed Home Screen app updates itself.
-const APP_VERSION='2026.12.25.3';
+const APP_VERSION='2026.12.25.4';
 let updateCheckRunning=false,lastUpdateCheck=0;
 async function checkForAppUpdate(){
  if(updateCheckRunning||document.visibilityState==='hidden'||Date.now()-lastUpdateCheck<30000)return;
