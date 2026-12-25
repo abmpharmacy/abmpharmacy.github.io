@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="app-version" content="2026.12.25.2">
 <meta name="theme-color" content="#061a19">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -311,6 +312,31 @@ applyShop();
 setInterval(updateGreeting,60000);
 $('#refreshApp').addEventListener('click',()=>{const url=new URL(window.location.href);url.searchParams.set('refresh',String(Date.now()));window.location.replace(url.toString())});
 db.auth.getSession().then(({data})=>show(data.session));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden)load()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden){load();checkForAppUpdate()}});
+
+// Check the published page version so an installed Home Screen app updates itself.
+const APP_VERSION='2026.12.25.2';
+let updateCheckRunning=false,lastUpdateCheck=0;
+async function checkForAppUpdate(){
+ if(updateCheckRunning||document.visibilityState==='hidden'||Date.now()-lastUpdateCheck<30000)return;
+ if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return;
+ updateCheckRunning=true;lastUpdateCheck=Date.now();
+ try{
+  const url=new URL(window.location.href);url.searchParams.set('__version_check',String(Date.now()));
+  const response=await fetch(url.toString(),{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+  if(!response.ok)return;
+  const html=await response.text();
+  const match=html.match(/<meta\\s+name=["']app-version["']\\s+content=["']([^"']+)["']/i);
+  if(match&&match[1]!==APP_VERSION){
+   const next=new URL(window.location.href);next.searchParams.set('__app_update',match[1]);
+   window.location.replace(next.toString());
+  }
+ }catch(error){console.warn('App update check unavailable:',error)}
+ finally{updateCheckRunning=false}
+}
+window.addEventListener('pageshow',()=>checkForAppUpdate());
+window.addEventListener('focus',()=>checkForAppUpdate());
+setInterval(checkForAppUpdate,180000);
+setTimeout(checkForAppUpdate,5000);
 </script>
 </body></html>
