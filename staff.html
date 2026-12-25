@@ -164,7 +164,7 @@ html.theme-anim,html.theme-anim body,html.theme-anim .topbar,html.theme-anim .pa
   <div class="eyebrow">Staff workspace</div>
   <h1 id="loginTitle">ABM PHARMACY</h1>
   <p class="sub">Sign in to manage pharmacy orders.</p>
-  <input class="field" id="em" type="email" placeholder="Email address" autocomplete="username" required>
+  <input class="field" id="em" type="text" inputmode="numeric" placeholder="Username" autocomplete="username" required>
   <input class="field" id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
   <button class="action" id="loginBtn">Sign in to dashboard</button>
   <p class="error" id="err" aria-live="polite"></p>
@@ -305,7 +305,7 @@ document.querySelectorAll('[data-shop]').forEach(b=>b.addEventListener('click',(
 $('#enableAlerts').addEventListener('click',async()=>{if(!('Notification'in window)){toast('This browser does not support notifications. In-app alerts will still work while the app is open.');return}try{const permission=await Notification.requestPermission();if(permission==='granted'){playOrderAlert();$('#enableAlerts').textContent='Notifications enabled';toast('Order notifications enabled.')}else{toast('Notifications are blocked. Allow them in your browser or device settings.')}}catch(e){toast('Could not enable notifications on this device.')}});
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{if(view===b.dataset.view)return;view=b.dataset.view;paint();const list=$('#list');list.classList.remove('switching');void list.offsetWidth;list.classList.add('switching');load()}));
 $('#q').addEventListener('input',load);
-$('#login').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#loginBtn');btn.disabled=true;btn.textContent='Signing in…';$('#err').textContent='';const{data,error}=await db.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});btn.disabled=false;btn.textContent='Sign in to dashboard';if(error){$('#err').textContent='Sign-in failed. Check your details and connection.';return}show(data.session)});
+$('#login').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#loginBtn');btn.disabled=true;btn.textContent='Signing in…';$('#err').textContent='';const username=$('#em').value.trim();const loginEmail=username==='023'?'maleeshadeshanjana@gmail.com':username;const{data,error}=await db.auth.signInWithPassword({email:loginEmail,password:$('#pw').value});btn.disabled=false;btn.textContent='Sign in to dashboard';if(error){$('#err').textContent='Sign-in failed. Check your details and connection.';return}show(data.session)});
 async function show(session){$('#login').hidden=!!session;$('#app').hidden=!session;if(session){updateGreeting();applyShop();paint();load();if(!live)live=db.channel('staff-orders').on('postgres_changes',{event:'*',schema:'public',table:'orders'},p=>{if(p.eventType==='INSERT'&&p.new.shop===shop){if(navigator.vibrate)navigator.vibrate([70,50,70]);notifyNewOrder(p.new)}load()}).subscribe()}}
 $('#logout').addEventListener('click',async()=>{await db.auth.signOut();if(live){db.removeChannel(live);live=null}show(null)});
 applyShop();
