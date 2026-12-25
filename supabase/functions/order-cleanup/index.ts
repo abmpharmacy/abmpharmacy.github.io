@@ -51,10 +51,8 @@ Deno.serve(async (req) => {
       const token = authorization.replace(/^Bearer\s+/i, "").trim();
       if (!token) return respond({ error: "Sign-in required" }, 401);
 
-      const authClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data: authData, error: authError } = await authClient.auth.getUser(token);
+      // Verify the caller's access token against Supabase Auth using the service client.
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
       if (authError || !authData.user) return respond({ error: "Invalid staff session" }, 401);
 
       const { data: profile, error: profileError } = await admin
